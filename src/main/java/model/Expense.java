@@ -15,8 +15,7 @@ public record Expense(Long id, double amount, Category category, LocalDate date,
         }
     }
     public String toCSV(){
-        String id_2=(id==null) ? "" : id.toString();
-        String note_2=(note==null) ? "" : note;
-        return id_2+", "+amount+", "+category.name()+", "+date.toString()+", "+note_2;
+        String note_2=(note==null) ? "":note.replace(",",";");
+        return String.format("%d, %.2f, %s, %s, %s", id, amount, category.name(), date, note_2);
     }
 }

@@ -5,6 +5,7 @@ import model.Expense;
 import repository.ExpenseRepository;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.DoubleSummaryStatistics;
 import java.util.List;
@@ -24,7 +25,7 @@ public class ExpenseService {
     }
 
     public List<Expense> getAllExpenses(){
-        return repository.findAll().stream().sorted(Comparator.comparing(Expense::date)).toList();
+        return repository.findAll().stream().sorted(Comparator.comparing(Expense::date).reversed()).toList();
     }
 
     public List<Expense> getByCategory(String categoryStr){
@@ -33,7 +34,7 @@ public class ExpenseService {
     }
 
     public List<Expense> getByDateRange(LocalDate startDate, LocalDate endDate){
-        return repository.findAll().stream().filter(e->e.date().isAfter(startDate) && e.date().isBefore(endDate)).toList();
+        return repository.findAll().stream().filter(e->!e.date().isBefore(startDate) && !e.date().isAfter(endDate)).toList();
     }
 
     public double getTotalSpent(){
@@ -45,11 +46,14 @@ public class ExpenseService {
     }
 
     public Map<String, DoubleSummaryStatistics> getMonthlySummary(){
-        return repository.findAll().stream().collect(Collectors.groupingBy(e-> String.valueOf(e.date().getMonth()),Collectors.summarizingDouble(Expense::amount)));
+        return repository.findAll().stream().collect(Collectors.groupingBy(e-> e.date().format(DateTimeFormatter.ofPattern("yyyy-MM")),Collectors.summarizingDouble(Expense::amount)));
     }
 
     public boolean deleteExpense(Long id) {
-        repository.delete(id);
-        return repository.findById(id).isPresent();
+        boolean existed=repository.findById(id).isPresent();
+        if (existed) {
+            repository.delete(id);
+        }
+        return existed;
     }
 }

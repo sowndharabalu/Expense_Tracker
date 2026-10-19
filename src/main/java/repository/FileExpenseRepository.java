@@ -12,6 +12,7 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 public class FileExpenseRepository implements ExpenseRepository {
@@ -25,16 +26,13 @@ public class FileExpenseRepository implements ExpenseRepository {
 
     @Override
     public Expense save(Expense expense) {
-        Expense newExpense = expense;
+        Expense newExpense=expense;
         if (expense.id() == null) {
             newExpense=new Expense(getNextId(),expense.amount(),expense.category(),expense.date(),expense.note());
             cache.add(newExpense);
         }else  {
-            for(int i=0;i<cache.size();i++){
-                if(cache.get(i).id().equals(expense.id())){
-                    cache.set(i,newExpense);
-                }
-            }
+            int index = IntStream.range(0,cache.size()).filter(i -> expense.id().equals(cache.get(i).id())).findFirst().orElseThrow(()->new IllegalStateException("Expense not found: "+expense.id()));
+            cache.set(index,newExpense);
         }
         saveToFile();
         return newExpense;
@@ -66,7 +64,7 @@ public class FileExpenseRepository implements ExpenseRepository {
             return;
         }
         try (Stream<String> lines=Files.lines(filePath)){
-            cache=lines.filter(line->!line.isBlank()).map(this::parseLine).collect(Collectors.toList());
+            cache=lines.filter(line->!line.isBlank()).map(this::parseLine).filter(Objects::nonNull).collect(Collectors.toList());
         }catch(IOException e){
             System.err.println("File load failed: "+e.getMessage());
         }
@@ -83,12 +81,18 @@ public class FileExpenseRepository implements ExpenseRepository {
         }
     }
     private Expense parseLine(String line){
-        String[] parts=line.split(",",-1);
-        Long id=parts[0].isEmpty()?null:Long.parseLong(parts[0]);
-        double amount=Double.parseDouble(parts[1]);
-        Category category= Category.getCategory(parts[2]);
-        LocalDate date=LocalDate.parse(parts[3]);
-        String note=parts[4];
-        return new Expense(id,amount,category,date,note);
+        try {
+            String[] parts=line.split(",",-1);
+            if(parts.length<5) return null;
+            Long id=parts[0].isEmpty()?null:Long.parseLong(parts[0].trim());
+            double amount=Double.parseDouble(parts[1].trim());
+            Category category= Category.getCategory(parts[2].trim());
+            LocalDate date=LocalDate.parse(parts[3].trim());
+            String note=parts[4].trim();
+            return new Expense(id,amount,category,date,note);
+        } catch (Exception e) {
+            System.err.println("Line was corropted :"+line);
+            return null;
+        }
     }
 }
